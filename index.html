@@ -38,7 +38,8 @@ button:active{transform:translateY(3px)}
 #bailes{position:fixed;bottom:86px;left:50%;transform:translateX(-50%);width:min(360px,calc(100% - 20px));max-height:calc(100% - 100px);overflow:auto;background:#26306b;border:4px solid #fff;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #bailes button{padding:8px 4px}#bailes .suena{background:#ffd23f}
 #lado{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;display:grid;gap:8px}#lado button{width:46px;height:46px;min-height:0;padding:0;border-color:#fff}
-#mudo,#avisar{background:#26306b}#avisar[aria-pressed=true]{background:#8df0b0}
+#mudo,#avisar{background:#26306b}#avisar[aria-pressed=true],#show[aria-pressed=true]{background:#8df0b0}#show{background:#26306b}
+@media(max-height:480px){#lado{grid-template-columns:repeat(3,46px);direction:rtl}}
 #compartir{background:#25d366}#radioB{background:#ffd23f}
 #radio{position:fixed;top:120px;left:50%;transform:translateX(-50%);width:min(330px,calc(100% - 20px));max-height:calc(100% - 130px);overflow:auto;background:#26306b;border:4px solid #fff;padding:14px;display:grid;gap:10px}
 #radio form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}#radio input{min-width:0;background:#fff;color:#0b1030;font-size:16px}#radio form button{background:#ff5d5d;color:#fff}
@@ -104,6 +105,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <button id="compartir" aria-label="Compartir la fiesta">📤</button>
   <button id="radioB" aria-label="Sacar la radio" hidden>📻</button>
   <button id="avisar" aria-label="Avisarme cuando entre alguien" aria-pressed="false" hidden>🔕</button>
+  <button id="show" aria-label="Fuegos sin parar" aria-pressed="false" hidden>🎇</button>
   <button id="miGlobo" class="mio" aria-label="Soltar mi globo" hidden>🎈</button>
   <button id="miVino" class="mio" aria-label="Tomar un sorbo de vino" hidden>🍷</button>
 </div>
@@ -225,7 +227,9 @@ function recibir(t,d){
 // Con mucha gente se habla menos seguido, para no pasar el límite gratis de Supabase
 const ritmo=()=>Math.max(3000,gente.size**2*25);
 let pend;
-function responder(){clearTimeout(pend);pend=setTimeout(()=>{avisar();enviarPermisos()},50+Math.random()*gente.size*60)}
+// si el creador no está, un invitado le pasa al que llega lo último que dejó puesto (va firmado, nadie lo puede cambiar)
+function relevo(){if(!clave&&dentro&&ultimoFirmado&&[...gente.keys()].filter(i=>i!==creadorId).sort()[0]===yo.id)setTimeout(()=>enviar('firmado',{id:yo.id,...ultimoFirmado,rel:1}),400)}
+function responder(){clearTimeout(pend);pend=setTimeout(()=>{avisar();enviarPermisos();relevo()},50+Math.random()*gente.size*60)}
 const mareado=q=>q.ko>Date.now();
 const avisar=h=>{if(dentro)enviar('estado',{...yo,hola:!!h,ko:mareado(yo)?yo.ko-Date.now():0});else if(h)enviar('quien',{id:yo.id})};
 if(SUPABASE_URL&&SUPABASE_KEY){
@@ -278,8 +282,7 @@ async function serCreador(){
     if(!await crypto.subtle.verify(FIRMA,await publica,await crypto.subtle.sign(FIRMA,k,t),t))throw 0;
     clave=k;creadorId=yo.id;if(tv)quitarTV(); // se vuelve a abrir, ahora con controles
     try{localStorage.setItem('creador',d);permisos=JSON.parse(localStorage.getItem('permisos'))||{}}catch(e){}
-    try{const z=JSON.parse(localStorage.getItem('tv'));if(z&&!radio&&Date.now()-z[1]<216e5)sintonizar([-1,Date.now()-z[1],z[0]])}catch(e){}
-    $('#mio').hidden=false;$('#radioB').hidden=$('#avisar').hidden=!dentro;
+    $('#mio').hidden=false;$('#radioB').hidden=$('#avisar').hidden=$('#show').hidden=!dentro;
     if(dentro){yo.a=gente.get(yo.id).a=MIO;avisar()}
     botones();enviarPermisos();
     if(dentro)decir('👑 Eres el creador. Toca a alguien.');
@@ -291,16 +294,39 @@ async function firmar(o){
   const m=JSON.stringify({...o,id:yo.id,ts:Date.now()});
   enviar('firmado',{id:yo.id,m,s:b64(await crypto.subtle.sign(FIRMA,clave,new TextEncoder().encode(m)))});
 }
-function enviarPermisos(){if(clave)try{radio?.yt?localStorage.setItem('tv',JSON.stringify([radio.yt,radio.ini])):localStorage.removeItem('tv')}catch(e){}
-  if(clave&&dentro)firmar({t:'permisos',p:permisos,r:radio?[radio.k,radio.pau??Date.now()-radio.ini,radio.yt||'',radio.pau!=null?1:0]:null})}
+let tocoMusica=false,ultimoFirmado=null;
+let primero=0;
+function enviarPermisos(){
+  if(clave&&dentro&&primero<2){ // recién entras: primero escucha lo que quedó puesto en la plaza, y luego manda
+    if(!primero){primero=1;setTimeout(()=>{
+      primero=2;
+      try{const z=JSON.parse(localStorage.getItem('tv'));if(z&&!radio&&!tocoMusica&&!ultimoFirmado&&Date.now()-z[1]<216e5)sintonizar([-1,Date.now()-z[1],z[0]])}catch(e){}
+      enviarPermisos();
+    },2200)}
+    return;
+  }
+  if(!dentro)return;
+  if(clave)try{radio?.yt?localStorage.setItem('tv',JSON.stringify([radio.yt,radio.ini])):localStorage.removeItem('tv')}catch(e){}
+  if(clave&&dentro){
+    const o={t:'permisos',fx:show};
+    // si este aparato recién entra, no borra lo que ya puso el creador desde otro
+    if(Object.keys(permisos).length)o.p=permisos;
+    if(radio||tocoMusica)o.r=radio?[radio.k,radio.pau??Date.now()-radio.ini,radio.yt||'',radio.pau!=null?1:0]:null;
+    firmar(o);
+  }}
 async function recibirFirmado(d){
   try{
     if(typeof d.m!=='string'||d.m.length>20000||!await crypto.subtle.verify(FIRMA,await publica,de64(d.s),new TextEncoder().encode(d.m)))return;
     const o=JSON.parse(d.m);
     if(o.t==='permisos'&&o.ts>ultPerm){
       ultPerm=o.ts;const antes=[...'cfdb'].map(k=>puede(yo,k));
-      if(!clave){creadorId=o.id;sintonizar(o.r)}
-      permisos=o.p;botones();
+      ultimoFirmado={m:d.m,s:d.s};
+      if(d.rel&&o.r&&!o.r[3])o.r[1]+=Math.max(0,Date.now()-o.ts); // lo reenvió un invitado: suma el tiempo que pasó
+      if(!clave)creadorId=o.id;
+      if('r'in o&&(!clave||(!radio&&!tocoMusica&&o.r?.[0]===-1)))sintonizar(o.r);
+      if(o.p&&(!clave||!Object.keys(permisos).length))permisos=o.p;
+      if(Array.isArray(o.fx)&&o.fx[1]>show[1]){show=[o.fx[0]?1:0,+o.fx[1]];pintarShow();if(clave)try{localStorage.setItem('show',JSON.stringify(show))}catch(e){}}
+      botones();
       const hoy=[...'cfdb'].map(k=>puede(yo,k)),n=gente.get(o.id)?.n||'El creador';
       ['celebrar','lanzar fuegos','decir frases','dar besos'].forEach((q,i)=>{if(dentro&&antes[i]!==hoy[i])decir(hoy[i]?`✨ ${n} te dio permiso para ${q}`:`🔒 ${n} te quitó el permiso para ${q}`)});
     }
@@ -485,7 +511,18 @@ const SON={
   cuenta(n){tono(n<4?988:740,.16,{t:'square',v:.26})},
   medianoche(){[523,659,784,1047,784,1047,1319].forEach((f,i)=>{tono(f,i>5?1.4:.2,{en:i*.16,t:'square',v:.08});tono(f/2,i>5?1.4:.2,{en:i*.16,t:'triangle',v:.14})})}
 };
-function pum(x){soplo(.55,{t:'lowpass',f:500+Math.random()*500,q:.7,v:2,c:3,x});soplo(.5,{f:5200,q:.6,v:.2,en:.18,c:1,x})}
+function pum(x,k=1){soplo(.55,{t:'lowpass',f:500+Math.random()*500,q:.7,v:2*k,c:3,x});soplo(.5,{f:5200,q:.6,v:.2*k,en:.18,c:1,x})}
+
+// ---------- Fuegos sin parar: los prende y apaga el creador; se guarda la hora del último cambio ----------
+let show=[0,0];
+try{show=JSON.parse(localStorage.getItem('show'))||show}catch(e){}
+function pintarShow(){$('#show').setAttribute('aria-pressed',!!show[0])}
+$('#show').onclick=()=>{
+  if(!clave)return;show=[show[0]?0:1,Date.now()];
+  try{localStorage.setItem('show',JSON.stringify(show))}catch(e){}
+  pintarShow();enviarPermisos();decir(show[0]?'🎇 Fuegos sin parar: prendidos':'🎇 Fuegos sin parar: apagados');
+};
+pintarShow();
 
 // ---------- Compartir: siempre el link limpio, nunca la llave ----------
 $('#compartir').onclick=async()=>{
@@ -587,7 +624,7 @@ async function verTV(){
       onReady:()=>{if(tv!==yo1)return;yo1.ok=true;if(mudo)yo1.p.mute();yo1.p.playVideo()},
       onError:e=>{
         if(tv!==yo1)return;
-        if(clave){callar();enviarPermisos();decir([101,150].includes(e.data)?'Ese video no deja usarse fuera de YouTube. Prueba con otra versión, por ejemplo una con letra.':'Ese video no se pudo abrir. Prueba con otro.')}
+        if(clave){tocoMusica=true;callar();enviarPermisos();decir([101,150].includes(e.data)?'Ese video no deja usarse fuera de YouTube. Prueba con otra versión, por ejemplo una con letra.':'Ese video no se pudo abrir. Prueba con otro.')}
       }}});
 }
 function cuidarTV(){ // todos van por la misma parte de la canción
@@ -663,7 +700,7 @@ function pasoMusica(c,n,z){
 }
 function tocar(){
   if(!radio||radio.yt||!listo())return;
-  const c=CANCIONES[radio.k],ya=(Date.now()-radio.ini)/1000;
+  const c=CANCIONES[radio.k],ya=Math.max(0,Date.now()-radio.ini)/1000;
   if(!canal2){canal2=au.createGain();canal2.gain.value=0;canal2.connect(salida());radio.cur=null}
   if(radio.cur===null||Math.abs(au.currentTime-radio.base-ya)>.25){radio.base=au.currentTime-ya;radio.cur=Math.ceil((ya+.05)/c.paso)}
   while(radio.cur*c.paso<au.currentTime-radio.base+1.3){pasoMusica(c,radio.cur,radio.base+radio.cur*c.paso);radio.cur++}
@@ -677,14 +714,14 @@ const compasear=()=>{if(!radio)return 0;const z=(Date.now()-radio.ini)/1000/(pas
 function nivelRadio(){const q=gente.get(creadorId),f=(MEDIANOCHE-Date.now())/1000,baja=f<10.5&&f>-5?.12:1;return baja*(.35+.65*lejos(radio?.yt?PANTALLA/ANCHO:q?q.vx:null))}
 function volumenRadio(){if(canal2)canal2.gain.value=.6*nivelRadio()} // baja para la cuenta regresiva
 function pintarRadio(){[...$('#canciones').children].forEach((b,i)=>b.classList.toggle('suena',!!radio&&radio.k===i));$('#apagar').hidden=!radio}
-CANCIONES.forEach((c,i)=>{const b=document.createElement('button');b.textContent='🎵 '+c.n;b.onclick=()=>{if(!clave)return;sintonizar([i,0]);enviarPermisos();pintarRadio();$('#radio').hidden=true};$('#canciones').append(b)});
+CANCIONES.forEach((c,i)=>{const b=document.createElement('button');b.textContent='🎵 '+c.n;b.onclick=()=>{if(!clave)return;tocoMusica=true;sintonizar([i,0]);enviarPermisos();pintarRadio();$('#radio').hidden=true};$('#canciones').append(b)});
 $('#radioB').onclick=()=>{$('#bailes').hidden=$('#aviso').hidden=$('#menu').hidden=$('#frases').hidden=true;$('#radio').hidden=!$('#radio').hidden;pintarRadio()};
 $('#radio form').onsubmit=e=>{
   e.preventDefault();if(!clave)return;
   const id=idYT($('#link').value);if(!id)return decir('Ese link no es de un video de YouTube. Cópialo con el botón Compartir del video.');
-  $('#link').value='';$('#link').blur();sintonizar([-1,0,id]);enviarPermisos();pintarRadio();$('#radio').hidden=true;
+  $('#link').value='';$('#link').blur();tocoMusica=true;sintonizar([-1,0,id]);enviarPermisos();pintarRadio();$('#radio').hidden=true;
 };
-$('#apagar').onclick=()=>{callar();enviarPermisos();$('#radio').hidden=true};
+$('#apagar').onclick=()=>{tocoMusica=true;callar();enviarPermisos();$('#radio').hidden=true};
 $('#cerrarR').onclick=()=>$('#radio').hidden=true;
 function dibujarRadio(x,y,t){ // x centro, y base del aparato
   const f=(a,b,w,h,c)=>px(x+a*P,y+b*P,w,h,c),z=1-compasear(),on=radio&&Date.now()-radio.saca>500;
@@ -709,9 +746,9 @@ function notas(t){
 // ---------- Fuegos ----------
 let cohetes=[],chispas=[];
 const suelo=()=>Math.round(H*.56), pisoY=y=>suelo()+P*13+y*Math.max(10,H*.44-P*13-118);
-function lanzar(x,y,tx,ty,c,libre){if(cohetes.length<3)SON.silbido(x);if(cohetes.length<40)cohetes.push({x0:x*A,y0:pisoY(y)-P*12,x1:libre?tx*A:lim(tx*A,cam+W*.08,cam+W*.92),y1:ty*H,t:0,c})}
+function lanzar(x,y,tx,ty,c,libre,suave){if(cohetes.length<3&&!suave)SON.silbido(x);if(cohetes.length<40)cohetes.push({x0:x*A,y0:pisoY(y)-P*12,x1:libre?tx*A:lim(tx*A,cam+W*.08,cam+W*.92),y1:ty*H,t:0,c,suave})}
 function reventar(r){
-  pum(r.x1/A);const n=54,tipo=r.c%3;
+  pum(r.x1/A,r.suave?.3:1);const n=54,tipo=r.c%3;
   for(let i=0;i<n&&chispas.length<1800;i++){
     const a=i/n*6.283,v=tipo===0?150:tipo===1?60+Math.random()*130:(i%2?160:80);
     chispas.push({x:r.x1,y:r.y1,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,d:1.1+Math.random()*.7,c:i%4?COLORES[r.c]:'#fff'});
@@ -799,7 +836,7 @@ $('#entrada form').onsubmit=e=>{
 };
 function entrar(a){
   yo.a=a;dentro=true;entre=Date.now();gente.set(yo.id,{...yo,vx:yo.x,vy:yo.y});
-  $('#entrada').hidden=true;$('#abajo').hidden=false;$('#radioB').hidden=$('#avisar').hidden=!clave;botones();
+  $('#entrada').hidden=true;$('#abajo').hidden=false;$('#radioB').hidden=$('#avisar').hidden=$('#show').hidden=!clave;botones();
   avisar(true);enviarPermisos();festejar(gente.get(yo.id),'🥳');
   decir(clave?'👑 Eres el creador. Toca a alguien.':'Toca el piso para caminar. Toca a alguien para darle la mano, o ponte a bailar o prueba la pileta y la iglesia.');
 }
@@ -1275,6 +1312,7 @@ let antes=performance.now(),prox=0;
 function cuadro(ahora){
   const dt=Math.min(.05,(ahora-antes)/1000),t=ahora/1000;antes=ahora;
   const f=MEDIANOCHE-Date.now();
+  if(show[0]&&!(f<=0&&f>-120000)&&ahora>prox){prox=ahora+750+Math.random()*650;lanzar((cam+Math.random()*W)/A,0,(cam+Math.random()*W)/A,.1+Math.random()*.33,Math.floor(Math.random()*7),false,true)}
   if(f<=0&&f>-120000&&ahora>prox){prox=ahora+350;lanzar((cam+Math.random()*W)/A,0,(cam+Math.random()*W)/A,.1+Math.random()*.35,Math.floor(Math.random()*7))}
   const yoq=gente.get(yo.id),meta=lim((yoq?yoq.vx:.5)*A-W/2,0,A-W);
   cam+=(meta-cam)*Math.min(1,dt*6);if(Math.abs(meta-cam)<.5)cam=meta;
