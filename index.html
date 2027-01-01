@@ -42,7 +42,9 @@ button:active{transform:translateY(3px)}
 #radioB{background:#ffd23f}
 #radio{position:fixed;top:120px;left:50%;transform:translateX(-50%);width:min(330px,calc(100% - 20px));max-height:calc(100% - 130px);overflow:auto;background:#26306b;border:4px solid #fff;padding:14px;display:grid;gap:10px}
 #radio form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}#radio input{min-width:0;background:#fff;color:#0b1030;font-size:16px}#radio form button{background:#ff5d5d;color:#fff}
-#tv{position:fixed;left:0;top:0;background:#0b1030}#tv iframe{display:block;border:0;width:100%;height:100%}#tv.mini{box-shadow:0 0 0 4px #0b1030,0 0 0 7px #ff5d5d}
+#tv{position:fixed;left:0;top:0;background:#0b1030}#tv iframe{display:block;border:0;width:100%;height:100%}#tv.fijo iframe{pointer-events:none}#pantallaB{position:absolute;right:-4px;top:calc(100% + 10px);font-size:13px;min-height:36px;padding:4px 8px;white-space:nowrap}
+#tv.grande{z-index:5;box-shadow:none;width:100%!important;height:100%!important;transform:none!important;background:#000;display:grid;grid-template-rows:1fr auto;justify-items:center;align-items:center}#tv.grande iframe{width:min(100%,calc((100vh - 70px)*16/9));height:auto;aspect-ratio:16/9}#tv.grande #pantallaB{position:static;margin:8px 0 max(12px,env(safe-area-inset-bottom));min-height:44px;font-size:16px;padding:8px 18px}#tv.grande[hidden]{display:none!important}
+#tv.mini{box-shadow:0 0 0 4px #0b1030,0 0 0 7px #ff5d5d}
 #radio b{text-align:center;font-size:18px}#radio .nota{font-size:13px;text-align:center}#canciones{display:grid;gap:8px}#canciones .suena{background:#ffd23f}#apagar{background:#ff8ad8}
 #acciones{display:grid;grid-template-columns:1fr 1fr;gap:8px}#acciones button{font-size:14px;padding:8px 2px}
 #darGlobo{background:#ffb3b3}#darVino{background:#e7b8ff}#punete{background:#ff9d42}
@@ -96,7 +98,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <h3>Hombres</h3><div class="fila" id="hombres"></div>
   <h3>Mujeres</h3><div class="fila" id="mujeres"></div>
 </div></div>
-<div id="tv" hidden><div id="pantalla"></div></div>
+<div id="tv" hidden><div id="pantalla"></div><button id="pantallaB">⛶ Agrandar</button></div>
 <div id="lado">
   <button id="mudo" aria-label="Sonido" aria-pressed="false">🔊</button>
   <button id="radioB" aria-label="Sacar la radio" hidden>📻</button>
@@ -273,7 +275,7 @@ async function serCreador(){
   try{
     const k=await crypto.subtle.importKey('jwk',{...PUB,d},ALG,false,['sign']),t=new TextEncoder().encode('x');
     if(!await crypto.subtle.verify(FIRMA,await publica,await crypto.subtle.sign(FIRMA,k,t),t))throw 0;
-    clave=k;creadorId=yo.id;
+    clave=k;creadorId=yo.id;if(tv)quitarTV(); // se vuelve a abrir, ahora con controles
     try{localStorage.setItem('creador',d);permisos=JSON.parse(localStorage.getItem('permisos'))||{}}catch(e){}
     try{const z=JSON.parse(localStorage.getItem('tv'));if(z&&!radio&&Date.now()-z[1]<216e5)sintonizar([-1,Date.now()-z[1],z[0]])}catch(e){}
     $('#mio').hidden=false;$('#radioB').hidden=$('#avisar').hidden=!dentro;
@@ -289,7 +291,7 @@ async function firmar(o){
   enviar('firmado',{id:yo.id,m,s:b64(await crypto.subtle.sign(FIRMA,clave,new TextEncoder().encode(m)))});
 }
 function enviarPermisos(){if(clave)try{radio?.yt?localStorage.setItem('tv',JSON.stringify([radio.yt,radio.ini])):localStorage.removeItem('tv')}catch(e){}
-  if(clave&&dentro)firmar({t:'permisos',p:permisos,r:radio?[radio.k,Date.now()-radio.ini,radio.yt||'']:null})}
+  if(clave&&dentro)firmar({t:'permisos',p:permisos,r:radio?[radio.k,radio.pau??Date.now()-radio.ini,radio.yt||'',radio.pau!=null?1:0]:null})}
 async function recibirFirmado(d){
   try{
     if(typeof d.m!=='string'||d.m.length>20000||!await crypto.subtle.verify(FIRMA,await publica,de64(d.s),new TextEncoder().encode(d.m)))return;
@@ -530,8 +532,11 @@ function sintonizar(z){ // z = [canción, milisegundos que ya van, video de YouT
   if(!z||(!yt&&!CANCIONES[z[0]])){if(radio)callar();return}
   const k=z[0]|0,ini=Date.now()-Math.max(0,+z[1]||0);
   if(!radio)radio={saca:Date.now()};
-  else if(radio.k===k&&(radio.yt||'')===yt&&Math.abs(radio.ini-ini)<1500)return;
-  cortar();Object.assign(radio,{k,yt,ini,cur:null});yt?verTV():tocar();
+  else if(yt&&radio.yt===yt){ // mismo video: solo cambió la pausa o la parte
+    const pau=z[3]?+z[1]||0:null;if(Math.abs(radio.ini-ini)>1500||pau!==radio.pau)if(tv)tv.salto=0;
+    Object.assign(radio,{ini,pau});return;
+  }else if(radio.k===k&&(radio.yt||'')===yt&&Math.abs(radio.ini-ini)<1500)return;
+  cortar();Object.assign(radio,{k,yt,ini,cur:null,pau:yt&&z[3]?+z[1]||0:null});yt?verTV():tocar();
 }
 // ---------- YouTube: se ve en una pantallita porque YouTube no permite esconder el video ----------
 let tv=null,apiYT=null;
@@ -548,23 +553,25 @@ function idYT(t){
     return /^[\w-]{11}$/.test(id||'')?id:'';
   }catch(e){return ''}
 }
-function quitarTV(){if(tv){try{tv.p?.destroy()}catch(e){}tv=null}$('#tv').hidden=true;$('#pantalla')?.remove();const d=document.createElement('div');d.id='pantalla';$('#tv').prepend(d)}
+function quitarTV(){if(tv){try{tv.p?.destroy()}catch(e){}tv=null}$('#tv').hidden=true;$('#tv').classList.remove('grande','fijo');$('#pantallaB').textContent='⛶ Agrandar';$('#pantalla')?.remove();const d=document.createElement('div');d.id='pantalla';$('#tv').prepend(d)}
 function ponerTV(){ // pegada a la pantalla de la plaza; si caminas lejos, se queda chiquita en la esquina
-  const e=$('#tv');if(e.hidden)return;
+  const e=$('#tv');if(e.hidden||e.classList.contains('grande'))return;
   let w=54*P,h=altoTV()*P,x=PANTALLA*P-w/2-Math.round(cam),y=Math.max(4,suelo()+P-h-P*7);
   const mini=x<-w*.3||x+w>W+w*.3;
   if(mini){w=h=200;x=W<700?12:24;y=W<700?100:Math.min(124,H-210)}
   e.classList.toggle('mini',mini);Object.assign(e.style,{width:Math.round(w)+'px',height:Math.round(h)+'px',transform:`translate(${Math.round(x)}px,${Math.round(y)}px)`});
 }
+$('#pantallaB').onclick=()=>{const g2=$('#tv').classList.toggle('grande');$('#tv').classList.remove('mini');$('#pantallaB').textContent=g2?'✕ Volver a la plaza':'⛶ Agrandar';ponerTV()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tv){tv.salto=Date.now();if(tv.ok&&radio?.pau==null)try{tv.p.playVideo()}catch(e){}}});
 async function verTV(){
   if(!radio?.yt||!dentro||tv)return;
-  const yo1=tv={id:radio.yt,salto:0};
+  const yo1=tv={id:radio.yt,salto:0,desde:Date.now(),manda:!!clave&&Date.now()-radio.ini<4000};
   try{await cargarYT()}catch(e){if(tv===yo1)tv=null;return decir('No se pudo cargar YouTube')}
   if(tv!==yo1||!radio?.yt)return;
   $('#tv').hidden=false;ponerTV();
-  if(!clave)decir('📺 ¡Música en la pantalla de la plaza! Si no suena, dale play.');
+  if(!clave)decir('📺 ¡Música en la pantalla de la plaza! Si no arranca, dale play.');
   yo1.p=new YT.Player('pantalla',{width:'100%',height:'100%',videoId:radio.yt,
-    playerVars:{autoplay:1,playsinline:1,rel:0,start:Math.floor((Date.now()-radio.ini)/1000)<5?0:undefined,origin:location.origin},
+    playerVars:{autoplay:1,playsinline:1,rel:0,origin:location.origin,...(clave?{}:{controls:0,disablekb:1,fs:0})},
     events:{
       onReady:()=>{if(tv!==yo1)return;yo1.ok=true;if(mudo)yo1.p.mute();yo1.p.playVideo()},
       onError:e=>{
@@ -578,11 +585,26 @@ function cuidarTV(){ // todos van por la misma parte de la canción
     const p=tv.p,e=p.getPlayerState(),d=p.getDuration(),v=Math.round(100*nivelRadio());
     if(p.isMuted()!==mudo)mudo?p.mute():p.unMute();
     if(Math.abs((tv.v??-9)-v)>2){tv.v=v;p.setVolume(v)}
-    if(e===0){p.seekTo(0,true);p.playVideo()}
-    if(e===1&&d>5&&!p.getVideoData?.().isLive&&Date.now()-tv.salto>8000){
-      const va=(Date.now()-radio.ini)/1000%d,dif=Math.abs(p.getCurrentTime()-va);
-      if(dif>3&&dif<d-3){tv.salto=Date.now();p.seekTo(va,true)}
+    if(e===1)tv.toco=Date.now();
+    // los invitados no pueden tocar el video, salvo para darle play si su celular no lo arrancó solo
+    $('#tv').classList.toggle('fijo',!clave&&(e===1||e===3||radio.pau!=null||Date.now()-(tv.toco||0)<4000));
+    if(e===0){p.seekTo(0,true);p.playVideo();tv.salto=Date.now()}
+    const vivo=p.getVideoData?.().isLive,t=p.getCurrentTime(),va=(radio.pau??Date.now()-radio.ini)/1000%(d||1),dif=Math.abs(t-va),lejosT=d>5&&!vivo&&dif>3&&dif<d-3;
+    if(clave){ // tus controles mandan para todos
+      if(!tv.manda){ // al recargar, primero vuelve a donde iba la canción
+        if(e===1){tv.manda=true;if(lejosT)p.seekTo(va,true);if(radio.pau!=null)p.pauseVideo();tv.salto=Date.now()}
+        return;
+      }
+      if(document.hidden||Date.now()-tv.salto<2500)return;
+      tv.quieto=e===2?tv.quieto||Date.now():0;
+      if(e===2&&radio.pau==null&&Date.now()-tv.quieto>500){radio.pau=t*1000;enviarPermisos()}
+      else if(e===2&&radio.pau!=null&&Math.abs(radio.pau/1000-t)>1){radio.pau=t*1000;enviarPermisos()}
+      else if(e===1&&(radio.pau!=null||lejosT)){radio.pau=null;radio.ini=Date.now()-t*1000;tv.salto=Date.now();enviarPermisos()}
+      return;
     }
+    if(radio.pau!=null){if(e===1)p.pauseVideo();if(lejosT&&tv.toco&&Date.now()-tv.salto>3000){tv.salto=Date.now();p.seekTo(va,true)}return}
+    if(e===2&&tv.toco&&!document.hidden&&Date.now()-(tv.play||0)>1500){tv.play=Date.now();p.playVideo()}
+    if(e===1&&lejosT&&Date.now()-tv.salto>8000){tv.salto=Date.now();p.seekTo(va,true)}
   }catch(e){}
 }
 function cortar(){quitarTV();if(canal2){try{canal2.gain.setValueAtTime(0,au.currentTime);canal2.disconnect()}catch(e){}canal2=null}}
@@ -1078,7 +1100,7 @@ function usar(i){
 function tocarCosa(i){
   const c=COSAS[i];
   if(c.t==='globero')return agarrarGlobo(i);
-  if(c.t==='pantalla')return clave?$('#radioB').onclick():decir(radio?.yt?'📺 ¡Qué tal temazo!':'📺 Aquí el creador pone la música.');
+  if(c.t==='pantalla')return clave?$('#radioB').onclick():decir(radio?.yt?'📺 ¡Temazo! La música la maneja el creador.':'📺 Aquí el creador pone la música.');
   if(DEMORA[c.t]){if(!activo(c,DEMORA[c.t])){if(c.t==='perro')decir('🐶 ¡Guau, guau! Le caíste bien');if(c.t==='gato')decir('🐱 Prrr… al gatito le gustó');if(c.t==='viejo')decir('🔥 ¡Chau, 2026! Mira el cielo…');usar(i);enviar('cosa',{id:yo.id,i})}else if(c.t==='viejo'&&Date.now()-c.uso>12000)decir(`El muñeco vuelve en ${Math.ceil(VUELVE-(Date.now()-c.uso)/1000)} segundos`);return}
   if(c.t==='mesa'){
     mover((c.x+(yo.x*ANCHO<c.x?-8:8))/ANCHO,c.y+.12);
@@ -1277,7 +1299,7 @@ let ultS=null;
 function reloj(){
   const s=Math.ceil((MEDIANOCHE-Date.now())/1000),z=n=>String(n).padStart(2,'0');
   $('#reloj').textContent=s<=0?'¡FELIZ 2027!':s<=10?s:z(Math.floor(s/3600))+':'+z(Math.floor(s/60)%60)+':'+z(s%60);
-  if(s!==ultS){if(ultS!==null){if(s>0&&s<=10)SON.cuenta(s);if(s===0&&ultS>0){SON.medianoche();campanadas()}}ultS=s}
+  if(s!==ultS){if(ultS!==null){if(s>0&&s<=10)SON.cuenta(s);if(s===10&&$('#tv').classList.contains('grande'))$('#pantallaB').click();if(s===0&&ultS>0){SON.medianoche();campanadas()}}ultS=s}
   $('#sub').hidden=s<=0;
   $('#gente').textContent=estadoRed||(gente.size===0?'':gente.size===1?(dentro?'Estás tú solo por ahora':'1 en la fiesta'):gente.size+' en la fiesta');
 }
