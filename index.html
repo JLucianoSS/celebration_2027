@@ -4,8 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Año Nuevo 2027</title>
+<meta name="description" content="Entra, elige tu muñequito y prende fuegos artificiales en la Plaza de Armas de Sullana.">
+<meta name="theme-color" content="#0b1030">
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icono.png">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_PE">
+<meta property="og:url" content="https://celebration2027-eight.vercel.app/">
 <meta property="og:title" content="Celebra Año Nuevo conmigo 🎆">
-<meta property="og:description" content="Entra, aparece tu muñequito y prende fuegos artificiales.">
+<meta property="og:description" content="Entra, elige tu muñequito y prende fuegos artificiales en la Plaza de Armas de Sullana.">
+<meta property="og:image" content="https://celebration2027-eight.vercel.app/vista.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#0b1030;color:#fff;font-family:"Courier New",monospace;font-weight:700}
@@ -25,13 +37,14 @@ button:active{transform:translateY(3px)}
 @media(max-width:620px){#abajo{gap:6px;flex-wrap:nowrap}#abajo button{flex:1;min-width:0;font-size:20px;line-height:1.15;padding:5px 2px}#abajo span{display:block;font-size:12px}}
 #bailes{position:fixed;bottom:86px;left:50%;transform:translateX(-50%);width:min(360px,calc(100% - 20px));max-height:calc(100% - 100px);overflow:auto;background:#26306b;border:4px solid #fff;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #bailes button{padding:8px 4px}#bailes .suena{background:#ffd23f}
-#mudo{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;width:46px;height:46px;min-height:0;padding:0;background:#26306b;border-color:#fff}
-#radioB{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:10px;width:46px;height:46px;min-height:0;padding:0;background:#ffd23f;border-color:#fff}
+#lado{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;display:grid;gap:8px}#lado button{width:46px;height:46px;min-height:0;padding:0;border-color:#fff}
+#mudo,#avisar{background:#26306b}#avisar[aria-pressed=true]{background:#8df0b0}
+#radioB{background:#ffd23f}
 #radio{position:fixed;top:120px;left:50%;transform:translateX(-50%);width:min(330px,calc(100% - 20px));max-height:calc(100% - 130px);overflow:auto;background:#26306b;border:4px solid #fff;padding:14px;display:grid;gap:10px}
 #radio b{text-align:center;font-size:18px}#canciones{display:grid;gap:8px}#canciones .suena{background:#ffd23f}#apagar{background:#ff8ad8}
 #acciones{display:grid;grid-template-columns:1fr 1fr;gap:8px}#acciones button{font-size:14px;padding:8px 2px}
 #darGlobo{background:#ffb3b3}#darVino{background:#e7b8ff}#punete{background:#ff9d42}
-.mio{position:fixed;right:10px;width:46px;height:46px;min-height:0;padding:0;border-color:#fff}#miGlobo{top:calc(max(10px,env(safe-area-inset-top)) + 108px);background:#ffb3b3}#miVino{top:calc(max(10px,env(safe-area-inset-top)) + 162px);background:#e7b8ff}
+#miGlobo{background:#ffb3b3}#miVino{background:#e7b8ff}
 #saludar{background:#8fe3ff}
 #creador{display:flex;justify-content:center}#creador .av{width:100px}
 #frases{position:fixed;top:104px;left:50%;transform:translateX(-50%);width:min(380px,calc(100% - 20px));max-height:calc(100% - 114px);overflow:auto;background:#26306b;border:4px solid #fff;padding:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
@@ -81,11 +94,14 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <h3>Hombres</h3><div class="fila" id="hombres"></div>
   <h3>Mujeres</h3><div class="fila" id="mujeres"></div>
 </div></div>
-<button id="mudo" aria-label="Sonido" aria-pressed="false">🔊</button>
-<button id="miGlobo" class="mio" aria-label="Soltar mi globo" hidden>🎈</button>
-<button id="miVino" class="mio" aria-label="Tomar un sorbo de vino" hidden>🍷</button>
+<div id="lado">
+  <button id="mudo" aria-label="Sonido" aria-pressed="false">🔊</button>
+  <button id="radioB" aria-label="Sacar la radio" hidden>📻</button>
+  <button id="avisar" aria-label="Avisarme cuando entre alguien" aria-pressed="false" hidden>🔕</button>
+  <button id="miGlobo" class="mio" aria-label="Soltar mi globo" hidden>🎈</button>
+  <button id="miVino" class="mio" aria-label="Tomar un sorbo de vino" hidden>🍷</button>
+</div>
 <div id="bailes" hidden></div>
-<button id="radioB" aria-label="Sacar la radio" hidden>📻</button>
 <div id="radio" hidden>
   <b>📻 Tu radio</b>
   <div id="canciones"></div>
@@ -178,10 +194,11 @@ let enviar=()=>{}, estadoRed='Conectando…';
 function recibir(t,d){
   if(!d||typeof d.id!=='string'||d.id===yo.id)return;
   if(t==='estado'){
-    let q=gente.get(d.id);
+    let q=gente.get(d.id);const nuevo=!q;
     if(!q){if(gente.size>=60)return;q={id:d.id,vx:lim(d.x,0,1),vy:lim(d.y,0,1)};gente.set(d.id,q);responder();if(dentro&&Date.now()-entre>2500)SON.entra()}
     q.n=String(d.n||'').slice(0,12);q.x=lim(d.x,0,1);q.y=lim(d.y,0,1);
     q.a=lim(d.a,0,AVATARES.length-1)|0;q.s=d.s==null?-1:lim(d.s,-1,SITIOS.length-1)|0;q.b=d.b==null?-1:lim(d.b,-1,BAILES.length-1)|0;q.gl=d.gl==null?-1:lim(d.gl,-1,6)|0;q.vi=lim(d.vi,0,3)|0;if(d.ko>0&&!q.vuelo&&!mareado(q))q.ko=Date.now()+lim(d.ko,0,MAREO*1000);q.pid=String(d.pid||d.id).slice(0,20);q.visto=Date.now();
+    if(nuevo&&dentro&&Date.now()-entre>2500)avisarEntrada(q);vistos[q.pid]=Date.now();
     if(d.hola)responder();
   }
   if(t==='firmado')return recibirFirmado(d);
@@ -206,7 +223,7 @@ if(SUPABASE_URL&&SUPABASE_KEY){
   const s=document.createElement('script');
   s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
   s.onload=()=>{
-    const canal=supabase.createClient(SUPABASE_URL,SUPABASE_KEY).channel('fiesta-2027');
+    const canal=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{realtime:{worker:true}}).channel('fiesta-2027');
     for(const t of['estado','fuego','emoji','quien','firmado','cosa','frase','mano','beso','regalo','suelta','chau'])canal.on('broadcast',{event:t},m=>recibir(t,m.payload));
     canal.subscribe(st=>{
       if(st==='SUBSCRIBED'){estadoRed='';enviar=(t,d)=>canal.send({type:'broadcast',event:t,payload:d});avisar(true)}
@@ -221,10 +238,14 @@ if(SUPABASE_URL&&SUPABASE_KEY){
   b.onmessage=m=>recibir(m.data.t,m.data.d);
   enviar=(t,d)=>b.postMessage({t,d});avisar(true);
 }
-(function latido(){
+let ultLatido=0;
+function latido(){
+  if(Date.now()-ultLatido<ritmo()-200)return;ultLatido=Date.now();
   avisar();for(const[id,q]of gente)if(id!==yo.id&&Date.now()-q.visto>ritmo()*4)gente.delete(id);
-  setTimeout(latido,ritmo());
-})();
+}
+// el reloj va en un Worker porque el navegador frena los relojes de las ventanas minimizadas
+try{new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1000)']))).onmessage=latido}catch(e){}
+setInterval(latido,1000);latido();
 addEventListener('pagehide',()=>enviar('chau',{id:yo.id}));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)avisar(true)});
 
@@ -248,7 +269,7 @@ async function serCreador(){
     if(!await crypto.subtle.verify(FIRMA,await publica,await crypto.subtle.sign(FIRMA,k,t),t))throw 0;
     clave=k;creadorId=yo.id;
     try{localStorage.setItem('creador',d);permisos=JSON.parse(localStorage.getItem('permisos'))||{}}catch(e){}
-    $('#mio').hidden=false;$('#radioB').hidden=!dentro;
+    $('#mio').hidden=false;$('#radioB').hidden=$('#avisar').hidden=!dentro;
     if(dentro){yo.a=gente.get(yo.id).a=MIO;avisar()}
     botones();enviarPermisos();
     if(dentro)decir('👑 Eres el creador. Toca a alguien.');
@@ -455,6 +476,34 @@ const SON={
 };
 function pum(x){soplo(.55,{t:'lowpass',f:500+Math.random()*500,q:.7,v:2,c:3,x});soplo(.5,{f:5200,q:.6,v:.2,en:.18,c:1,x})}
 
+// ---------- Avisos del navegador: solo para el creador, con la ventana minimizada o tapada ----------
+let avisos=false,sinVer=0;const vistos={},titulo=document.title;
+try{avisos=localStorage.getItem('avisos')==='1'&&Notification.permission==='granted'}catch(e){}
+function pintarAvisos(){$('#avisar').textContent=avisos?'🔔':'🔕';$('#avisar').setAttribute('aria-pressed',avisos)}
+pintarAvisos();
+function notificar(t,body,tag){
+  const n=new Notification(t,{body,tag});n.onclick=()=>{window.focus();n.close()};
+}
+$('#avisar').onclick=async()=>{
+  if(avisos){avisos=false;decir('🔕 Avisos apagados')}
+  else{
+    if(!('Notification'in window))return decir('Este navegador no permite avisos. Ábrelo en la compu con Chrome o Edge.');
+    if(await Notification.requestPermission()!=='granted')return decir('El navegador tiene los avisos bloqueados. Actívalos en el candado, al lado de la dirección.');
+    try{notificar('🔔 Avisos activados','Así te avisaré cuando alguien entre a la fiesta.','prueba')}
+    catch(e){return decir('En el celular no se puede. Ábrelo en la compu con Chrome o Edge.')}
+    avisos=true;decir('🔔 Listo. Te aviso cuando minimices.');
+  }
+  try{localStorage.setItem('avisos',avisos?'1':'0')}catch(e){}pintarAvisos();
+};
+function avisarEntrada(q){
+  // no repite si la misma persona solo recargó o volvió en menos de 2 minutos
+  if(!clave||Date.now()-(vistos[q.pid]||0)<120000||!(document.hidden||!document.hasFocus()))return;
+  sinVer++;document.title=`(${sinVer}) ¡Entró ${q.n}!`;
+  if(avisos)try{notificar(`🎉 ${q.n} entró a la fiesta`,gente.size===2?'Ya son 2 en la plaza.':`Ya son ${gente.size} en la plaza.`,'entra-'+q.pid)}catch(e){}
+}
+const yaVi=()=>{if(!document.hidden){sinVer=0;document.title=titulo}};
+addEventListener('focus',yaVi);document.addEventListener('visibilitychange',yaVi);
+
 // ---------- Radio del creador (canciones originales, hechas con sintetizador) ----------
 // notas: nombre:duración en semicorcheas; "-" es silencio. Cada renglón es un compás de 16.
 const CANCIONES=[
@@ -559,7 +608,7 @@ function notas(t){
 // ---------- Fuegos ----------
 let cohetes=[],chispas=[];
 const suelo=()=>Math.round(H*.56), pisoY=y=>suelo()+P*13+y*Math.max(10,H*.44-P*13-118);
-function lanzar(x,y,tx,ty,c){if(cohetes.length<3)SON.silbido(x);if(cohetes.length<40)cohetes.push({x0:x*A,y0:pisoY(y)-P*12,x1:lim(tx*A,cam+W*.08,cam+W*.92),y1:ty*H,t:0,c})}
+function lanzar(x,y,tx,ty,c,libre){if(cohetes.length<3)SON.silbido(x);if(cohetes.length<40)cohetes.push({x0:x*A,y0:pisoY(y)-P*12,x1:libre?tx*A:lim(tx*A,cam+W*.08,cam+W*.92),y1:ty*H,t:0,c})}
 function reventar(r){
   pum(r.x1/A);const n=54,tipo=r.c%3;
   for(let i=0;i<n&&chispas.length<1800;i++){
@@ -649,7 +698,7 @@ $('#entrada form').onsubmit=e=>{
 };
 function entrar(a){
   yo.a=a;dentro=true;entre=Date.now();gente.set(yo.id,{...yo,vx:yo.x,vy:yo.y});
-  $('#entrada').hidden=true;$('#abajo').hidden=false;$('#radioB').hidden=!clave;botones();
+  $('#entrada').hidden=true;$('#abajo').hidden=false;$('#radioB').hidden=$('#avisar').hidden=!clave;botones();
   avisar(true);enviarPermisos();festejar(gente.get(yo.id),'🥳');
   decir(clave?'👑 Eres el creador. Toca a alguien.':'Toca el piso para caminar. Toca a alguien para darle la mano, o ponte a bailar o prueba la pileta y la iglesia.');
 }
@@ -756,6 +805,7 @@ function campanadas(x){
     o.connect(v).connect(salida());o.start(z);o.stop(z+2.5);
   });
 }
+const VUELVE=30; // segundos hasta que el muñeco se vuelve a armar
 const DIBUJO={
   arbol(c,x,b,t){
     if(activo(c,800))x+=Math.sin(t*45)*P*.8;
@@ -862,9 +912,10 @@ const DIBUJO={
     if(fe)for(let i=0;i<3;i++){const e=(t*.7+i/3)%1;corazon(x+(i-1)*P*4,b-P*(13+e*8),P*.5*(1-e*.4),'#ff8ad8')}
   },
   viejo(c,x,b,t){ // muñeco del Año Viejo: se quema y vuelve a aparecer
-    const e=(Date.now()-(c.uso||0))/1000,arde=e<8,que=arde?Math.max(0,1-Math.max(0,e-2)/5):Math.min(1,(e-8)/1.2);
+    const e=(Date.now()-(c.uso||0))/1000,arde=e<8,que=arde?Math.max(0,1-Math.max(0,e-2)/4):Math.max(0,Math.min(1,(e-VUELVE+1.2)/1.2));
     const f=(a,y,w,h,k)=>px(x+a*P,b+y*P,w,h,arde&&e>1.5?['#3b2a22','#54372a'][Math.round(w+h)%2]:k);
     px(x-P*7,b-P*1.2,14,1.2,'#5a3826');px(x-P*6,b-P*2,4,1,'#7a4f33');px(x+P*1,b-P*2,5,1,'#7a4f33');
+    if(que<.3){px(x-P*5,b-P*2,10,1.4,'#4a4048');px(x-P*3,b-P*3,6,1.2,'#5d525b');if(Math.sin(t*5)>0)px(x+P,b-P*2.6,1,.8,'#f2542d')} // cenizas
     if(que>.05){
       g.save();g.translate(x,b-P);g.scale(1,que);g.translate(-x,-b+P);
       f(-3.5,-6,2.8,5,'#3f63b5');f(.7,-6,2.8,5,'#3f63b5');f(-4,-12,8,6.5,'#c0392b');for(const a of[-4,-1,2])f(a,-12,1,6.5,'#e67e22');
@@ -913,7 +964,7 @@ const DIBUJO={
 // medio ancho, alto y base de la zona que se toca
 const CAJA={arbol:[14,40,12],pileta:[38,48,0],iglesia:[30,58,0],muni:[42,40,0],letras:[30,13,0],globero:[9,38,0],viejo:[9,20,0],perro:[9,11,0],gato:[8,11,0],mesa:[13,17,0],banca:[13,11,0],columpio:[17,28,0]};
 const FLECHA={iglesia:20,muni:46,arbol:44};
-const DEMORA={iglesia:3000,muni:1500,pileta:500,arbol:500,letras:800,viejo:9500,perro:1800,gato:1800,globero:500};
+const DEMORA={iglesia:3000,muni:1500,pileta:500,arbol:500,letras:800,viejo:VUELVE*1000,perro:1800,gato:1800,globero:500};
 const baseDe=c=>c.t==='arbol'?suelo()+P*7:c.y<-.5?suelo()+P:pisoY(c.y);
 function cosaEn(x,y){
   let r=-1;
@@ -935,6 +986,10 @@ function mascotas(dt){
 }
 function usar(i){
   const c=COSAS[i];if(!c||activo(c,350))return;c.uso=Date.now();c.n=(c.n||0)+1;
+  if(c.t==='viejo')for(let k=0;k<10;k++)setTimeout(()=>{ // después de quemarse, 10 fuegos en abanico
+    const a=(k*3%10-4.5)/4.5;
+    lanzar(c.x/ANCHO,c.y,(c.x+a*48)/ANCHO,.12+Math.abs(a)*.2+Math.random()*.08,k%7,true);
+  },6200+k*520);
   if(!radio){if(c.t==='iglesia')campanadas(c.x/ANCHO);else SON[c.t]?.(c.x/ANCHO)} // con la radio prendida, la plaza no hace bulla
   if(c.t==='globero')for(let k=0;k<2&&globos.length<60;k++)globos.push({x:c.x*P+(k*8-4)*P,y:baseDe(c)-P*(28+Math.random()*6),c:azar(COLORES),f:Math.random()*6});
   if(c.t==='arbol')for(let k=0;k<26&&chispas.length<1800;k++)
@@ -943,7 +998,7 @@ function usar(i){
 function tocarCosa(i){
   const c=COSAS[i];
   if(c.t==='globero')return agarrarGlobo(i);
-  if(DEMORA[c.t]){if(!activo(c,DEMORA[c.t])){if(c.t==='perro')decir('🐶 ¡Guau, guau! Le caíste bien');if(c.t==='gato')decir('🐱 Prrr… al gatito le gustó');if(c.t==='viejo')decir('🔥 ¡Chau, 2026!');usar(i);enviar('cosa',{id:yo.id,i})}return}
+  if(DEMORA[c.t]){if(!activo(c,DEMORA[c.t])){if(c.t==='perro')decir('🐶 ¡Guau, guau! Le caíste bien');if(c.t==='gato')decir('🐱 Prrr… al gatito le gustó');if(c.t==='viejo')decir('🔥 ¡Chau, 2026! Mira el cielo…');usar(i);enviar('cosa',{id:yo.id,i})}else if(c.t==='viejo'&&Date.now()-c.uso>12000)decir(`El muñeco vuelve en ${Math.ceil(VUELVE-(Date.now()-c.uso)/1000)} segundos`);return}
   if(c.t==='mesa'){
     mover((c.x+(yo.x*ANCHO<c.x?-8:8))/ANCHO,c.y+.12);
     if(!puede(yo,'c')||Date.now()-ultC<400)return;ultC=Date.now();
