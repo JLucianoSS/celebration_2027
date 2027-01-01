@@ -39,7 +39,7 @@ button:active{transform:translateY(3px)}
 #bailes button{padding:8px 4px}#bailes .suena{background:#ffd23f}
 #lado{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;display:grid;gap:8px}#lado button{width:46px;height:46px;min-height:0;padding:0;border-color:#fff}
 #mudo,#avisar{background:#26306b}#avisar[aria-pressed=true]{background:#8df0b0}
-#radioB{background:#ffd23f}
+#compartir{background:#25d366}#radioB{background:#ffd23f}
 #radio{position:fixed;top:120px;left:50%;transform:translateX(-50%);width:min(330px,calc(100% - 20px));max-height:calc(100% - 130px);overflow:auto;background:#26306b;border:4px solid #fff;padding:14px;display:grid;gap:10px}
 #radio form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}#radio input{min-width:0;background:#fff;color:#0b1030;font-size:16px}#radio form button{background:#ff5d5d;color:#fff}
 #tv{position:fixed;left:0;top:0;background:#0b1030}#tv iframe{display:block;border:0;width:100%;height:100%}#tv.fijo iframe{pointer-events:none}#tvB{position:absolute;right:-4px;top:calc(100% + 10px);display:flex;gap:6px}#tvB button{font-size:13px;min-height:36px;padding:4px 8px;white-space:nowrap}#achicar{display:none}#tv.mini #achicar{display:block}#tv.mini #tvB{right:auto;left:-4px}#tv.peque #pantallaB{display:none}
@@ -101,6 +101,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div id="tv" hidden><div id="pantalla"></div><div id="tvB"><button id="achicar">➖ Achicar</button><button id="pantallaB">⛶ Agrandar</button></div></div>
 <div id="lado">
   <button id="mudo" aria-label="Sonido" aria-pressed="false">🔊</button>
+  <button id="compartir" aria-label="Compartir la fiesta">📤</button>
   <button id="radioB" aria-label="Sacar la radio" hidden>📻</button>
   <button id="avisar" aria-label="Avisarme cuando entre alguien" aria-pressed="false" hidden>🔕</button>
   <button id="miGlobo" class="mio" aria-label="Soltar mi globo" hidden>🎈</button>
@@ -485,6 +486,13 @@ const SON={
   medianoche(){[523,659,784,1047,784,1047,1319].forEach((f,i)=>{tono(f,i>5?1.4:.2,{en:i*.16,t:'square',v:.08});tono(f/2,i>5?1.4:.2,{en:i*.16,t:'triangle',v:.14})})}
 };
 function pum(x){soplo(.55,{t:'lowpass',f:500+Math.random()*500,q:.7,v:2,c:3,x});soplo(.5,{f:5200,q:.6,v:.2,en:.18,c:1,x})}
+
+// ---------- Compartir: siempre el link limpio, nunca la llave ----------
+$('#compartir').onclick=async()=>{
+  const url=location.origin+'/',text='🎆 Entra un ratito a celebrar Año Nuevo conmigo en nuestra plaza virtual 🥳👇';
+  if(navigator.share)try{return await navigator.share({text:text+'\n'+url})}catch(e){if(e.name==='AbortError')return}
+  window.open('https://wa.me/?text='+encodeURIComponent(text+'\n'+url),'_blank','noopener');
+};
 
 // ---------- Avisos del navegador: solo para el creador, con la ventana minimizada o tapada ----------
 let avisos=false,sinVer=0;const vistos={},titulo=document.title;
